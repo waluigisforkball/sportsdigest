@@ -45,6 +45,10 @@ MAX_TENNIS_LINES_PER_TOUR = 20  # Slam days have 100+ matches; keep it readable
 # Favorites: starred + bolded, and sorted to the top of their section.
 FAVORITE_TEAMS = {"Orioles", "Ravens", "Jazz", "Mammoth"}
 
+# Favorites among Stats API teams (international baseball etc.): any team whose
+# name contains one of these (case-insensitive) is starred, bolded, sorted first.
+STATSAPI_FAVORITE_KEYWORDS = ["licey"]  # Tigres del Licey
+
 # Only surface tennis/golf when a major is actually underway
 # (case-insensitive substring match on each tournament's own name).
 MAJOR_TENNIS_KEYWORDS = ["australian open", "french open", "roland garros", "wimbledon", "us open"]
@@ -55,13 +59,14 @@ MAJOR_GOLF_KEYWORDS = ["masters tournament", "pga championship", "u.s. open", "o
 #   "sport_ids": whole Stats API sports; "leagues": (sport_id, league_id) pairs
 #   for leagues that live inside a bigger sport (e.g. Winter Leagues).
 # Other leagues available if wanted later:
-#   Dominican LIDOM (17, 131), Puerto Rico (17, 133)
+#   Puerto Rico (17, 133)
 INTL_BASEBALL = {
     "NPB": {"sport_ids": [31]},
     "KBO": {"sport_ids": [32]},
     "ABL": {"leagues": [(17, 595)]},
     "Mexico": {"leagues": [(17, 132), (23, 125)]},  # LMP winter + LMB summer
     "CPBL": {"leagues": [(51, 552)]},
+    "Dominican": {"leagues": [(17, 131)]},  # LIDOM winter league
     "Venezuela": {"leagues": [(17, 135)]},
     "AFL": {"leagues": [(17, 119)]},  # Arizona Fall League
 }
@@ -113,9 +118,9 @@ SECTIONS = [
 ]
 
 # Discord webhooks can't make collapsible dropdowns (that needs a full bot with
-# interactive components). Closest option: hide the section body behind a
-# spoiler, so one tap reveals it.
-SPOILER_SECTIONS = {"International Baseball"}
+# interactive components). Closest option: hide a section's body behind a
+# spoiler, so one tap reveals it. Currently none; add a section name to use it.
+SPOILER_SECTIONS = set()
 
 
 # --------------------------------------------------------------------------
@@ -363,6 +368,16 @@ def fetch_statsapi_group(group, date_dashed):
                 teams = g.get("teams", {})
                 away = teams.get("away", {}).get("team", {}).get("name", "TBD")
                 home = teams.get("home", {}).get("team", {}).get("name", "TBD")
+                fav = False
+
+                def mark(name):
+                    nonlocal fav
+                    if any(k in name.lower() for k in STATSAPI_FAVORITE_KEYWORDS):
+                        fav = True
+                        return f"⭐ **{name}**"
+                    return name
+
+                away, home = mark(away), mark(home)
                 dt = parse_iso(g.get("gameDate"))
                 status = g.get("status", {})
                 detailed = status.get("detailedState", "")
@@ -375,7 +390,7 @@ def fetch_statsapi_group(group, date_dashed):
                 elif state == "Live":
                     note = " (in progress)"
                 out.append({"line": f"{label}: {away} @ {home} — {fmt_time(dt)}{note}",
-                            "fav": False, "dt": dt, "rank": rank})
+                            "fav": fav, "dt": dt, "rank": rank})
     return out, None
 
 
